@@ -5,6 +5,9 @@
   const PLATFORMS = [[350, 230, 100], [560, 190, 120], [1200, 230, 120], [1450, 180, 100], [1950, 230, 100]];
   const ENEMY_DEF = [[550, 420, 800], [1100, 1020, 1400], [2000, 1830, 2250], [2650, 2450, 3000]];
 
+  const BONE_DEF = [[200, 270], [250, 270], [300, 270], [385, 195], [610, 155], [940, 235], [970, 225], [1250, 195],
+    [1490, 145], [1750, 235], [2000, 195], [2350, 235], [2600, 270], [2650, 270], [2700, 270], [2900, 270]];
+
   const solids = [
     ...GROUND.map(([x, w]) => ({ x, y: GY, w, h: H - GY })),
     ...PLATFORMS.map(([x, y, w]) => ({ x, y, w, h: 20 })),
@@ -12,12 +15,13 @@
 
   let overlay, canvas, ctx, raf, last, acc, started = false;
   const keys = { left: false, right: false, jump: false };
-  let p, enemies, won, flash;
+  let p, enemies, won, flash, bones, got;
 
   function reset() {
     p = { x: 40, y: 250, w: 26, h: 28, vx: 0, vy: 0, ground: false };
     enemies = ENEMY_DEF.map(([x, a, b]) => ({ x, y: GY - 26, w: 26, h: 26, a, b, d: 1, alive: true }));
   }
+  function resetBones() { bones = BONE_DEF.map(([x, y]) => ({ x, y, w: 20, h: 20, taken: false })); got = 0; }
   function die() { reset(); flash = 20; }
 
   function overlap(a, b) {
@@ -53,6 +57,8 @@
       }
     }
 
+    for (const b of bones) if (!b.taken && overlap(p, b)) { b.taken = true; got++; }
+
     if (p.y > H + 50) die();
     if (p.x + p.w >= GOAL_X) win();
     if (flash > 0) flash--;
@@ -85,6 +91,10 @@
     ctx.fillStyle = '#eee'; ctx.fillRect(GOAL_X + 40, GY - 150, 6, 150);
     ctx.fillStyle = '#e63946';
     ctx.beginPath(); ctx.moveTo(GOAL_X + 46, GY - 150); ctx.lineTo(GOAL_X + 96, GY - 128); ctx.lineTo(GOAL_X + 46, GY - 106); ctx.fill();
+    // kosci
+    ctx.font = '22px serif'; ctx.textBaseline = 'top';
+    const bob = Math.sin(Date.now() / 200) * 3;
+    for (const b of bones) if (!b.taken) ctx.fillText('🦴', b.x - 1, b.y + bob - 2);
     // wrogowie
     for (const e of enemies) {
       if (!e.alive) continue;
@@ -98,6 +108,10 @@
       ctx.fillText('🐶', p.x - 2, p.y + p.h + 3);
     }
     ctx.restore();
+    // licznik kosci
+    ctx.fillStyle = '#0006'; ctx.fillRect(8, 8, 92, 28);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px system-ui'; ctx.textBaseline = 'middle';
+    ctx.fillText('🦴 ' + got + '/' + bones.length, 16, 23);
   }
 
   function loop(t) {
@@ -109,6 +123,7 @@
 
   function win() {
     won = true;
+    overlay.querySelector('#win-text').textContent = '🎉 Brawo! Zebrane kości: ' + got + '/' + bones.length;
     overlay.querySelector('#g-win').style.display = 'flex';
   }
 
@@ -158,11 +173,11 @@
     overlay = document.createElement('div');
     overlay.id = 'game';
     overlay.innerHTML = `<style></style>
-      <p>🏁 Pies musi spalić kalorie! Dojdź do flagi. Skacz na wrogów, omijaj dziury.</p>
+      <p>🏁 Pies musi spalić kalorie! Dojdź do flagi. Zbieraj kości 🦴, skacz na wrogów, omijaj dziury.</p>
       <canvas width="${W}" height="${H}"></canvas>
       <div class="pad"><div><button data-k="left">◀</button><button data-k="right">▶</button></div>
         <button data-k="jump">⤒</button></div>
-      <div id="g-win"><div>🎉 Brawo! Plansza ukończona!</div><button>Wróć do karmienia</button></div>`;
+      <div id="g-win"><div id="win-text"></div><button>Wróć do karmienia</button></div>`;
     overlay.querySelector('style').replaceWith(st);
     document.body.appendChild(overlay);
     canvas = overlay.querySelector('canvas');
@@ -172,7 +187,7 @@
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
     won = false; flash = 0; acc = 0; last = performance.now();
-    reset();
+    resetBones(); reset();
     raf = requestAnimationFrame(loop);
   };
 })();
