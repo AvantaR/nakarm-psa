@@ -20,6 +20,10 @@
            background:var(--accent); color:#fff; cursor:pointer; }
   button:active { transform:scale(.98); }
   button:disabled { background:var(--off); cursor:not-allowed; }
+  .name { margin:10px 0 0; font-size:1.3rem; font-weight:700; }
+  .bar { height:12px; background:#eee; border-radius:6px; overflow:hidden; margin:6px 0 10px; }
+  .fill { height:100%; width:0; background:var(--accent); transition:width .3s; }
+  .foot { font-size:.75rem; text-align:center; opacity:.6; padding:8px 0 24px; }
   #more { text-align:center; padding:10px; opacity:.6; }
 </style>
 </head>
@@ -29,35 +33,55 @@
   <p class="hint">Każdego psa możesz nakarmić 2 razy.</p>
   <div id="list"></div>
   <div id="more">Ładowanie…</div>
+  <p class="foot">Dźwięk: „Dog barking" z Wikimedia Commons, CC BY-SA 4.0. Zdjęcia: dog.ceo.</p>
 </main>
 <script>
 const MAX = 2;
 const list = document.getElementById('list');
 let loading = false;
 
-// "woof woof" czytane syntezatorem mowy przegladarki
+// prawdziwe szczekanie (bark.mp3)
+const barkSound = new Audio('bark.mp3');
+barkSound.preload = 'auto';
 function woof() {
-  if (!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance('woof woof');
-  u.lang = 'en-US'; u.rate = 1.1; u.pitch = 0.6; u.volume = 1;
-  speechSynthesis.speak(u);
+  barkSound.currentTime = 0;
+  barkSound.play().catch(() => {});
+}
+
+const NAMES = ['Burek','Azor','Reksio','Max','Luna','Bella','Rocky','Fafik','Szarik','Lessie','Maja','Pucek',
+  'Tofik','Bruno','Ciapek','Daisy','Filemon','Gucio','Hektor','Iskra','Jack','Kajtek','Lord','Mruczek',
+  'Nero','Olek','Pimpek','Rudy','Sonia','Tyson','Ugo','Wafel','Zeus','Bonifacy','Pączek','Kropka',
+  'Fistaszek','Cukierek','Misiek','Szarlotka','Kluska','Bajka','Dżoker','Elvis','Frodo','Gapcio'];
+const usedNames = new Set();
+function randomName() {
+  const free = NAMES.filter(n => !usedNames.has(n));
+  const pool = free.length ? free : NAMES;
+  const n = pool[Math.floor(Math.random() * pool.length)];
+  usedNames.add(n);
+  return n;
 }
 
 function addDog(url) {
   let n = 0; // licznik karmien tego psa (reset przy odswiezeniu)
   const card = document.createElement('div');
   card.className = 'card';
-  card.innerHTML = '<img loading="lazy" alt="Pies"><div class="meals"></div>' +
+  card.innerHTML = '<img loading="lazy" alt="Pies"><p class="name"></p><div class="meals"></div>' +
+                   '<div class="bar"><div class="fill"></div></div>' +
                    '<p class="status"></p><button>Nakarm</button>';
+  const name = randomName();
+  card.querySelector('.name').textContent = name;
+  card.querySelector('img').alt = name;
   card.querySelector('img').src = url;
   const meals = card.querySelector('.meals');
   const status = card.querySelector('.status');
+  const fill = card.querySelector('.fill');
   const btn = card.querySelector('button');
 
   function render() {
     meals.textContent = '🍖'.repeat(n) + '🥣'.repeat(MAX - n);
-    status.textContent = n < MAX ? `Zostało karmień: ${MAX - n}` : 'Najedzony! 😴';
+    const pct = Math.round(n / MAX * 100);
+    fill.style.width = pct + '%';
+    status.textContent = `Nakarmiony w ${pct}%` + (n >= MAX ? ' – najedzony! 😴' : '');
     btn.disabled = n >= MAX;
   }
   btn.addEventListener('click', () => { if (n < MAX) { woof(); n++; render(); } });
