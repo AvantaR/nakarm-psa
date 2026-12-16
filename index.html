@@ -30,15 +30,14 @@
 <body>
 <main>
   <h1>🐶 Nakarm pieski</h1>
-  <p class="hint">Każdego psa możesz nakarmić 2 razy.</p>
+  <p class="hint">Każdy pies zaczyna z innym poziomem najedzenia. Karmienie dodaje 25% (maks. 2 razy).</p>
   <div id="list"></div>
   <div id="more">Ładowanie…</div>
-  <p class="foot">Dźwięk: „Dog barking" z Wikimedia Commons, CC BY-SA 4.0. Zdjęcia: dog.ceo.</p>
+  <p class="foot">Dźwięk: „Puppy Bark" z Freesound (CC0). Zdjęcia: dog.ceo.</p>
 </main>
 <script>
 const MAX = 2;
 const list = document.getElementById('list');
-let loading = false;
 
 // prawdziwe szczekanie (bark.mp3)
 const barkSound = new Audio('bark.mp3');
@@ -61,47 +60,48 @@ function randomName() {
   return n;
 }
 
-function addDog(url) {
-  let n = 0; // licznik karmien tego psa (reset przy odswiezeniu)
+function addDog(url, startPct) {
+  let pct = startPct, feeds = 0; // reset przy odswiezeniu
   const card = document.createElement('div');
   card.className = 'card';
-  card.innerHTML = '<img loading="lazy" alt="Pies"><p class="name"></p><div class="meals"></div>' +
+  card.innerHTML = '<img loading="lazy" alt="Pies"><p class="name"></p>' +
                    '<div class="bar"><div class="fill"></div></div>' +
                    '<p class="status"></p><button>Nakarm</button>';
   const name = randomName();
   card.querySelector('.name').textContent = name;
   card.querySelector('img').alt = name;
   card.querySelector('img').src = url;
-  const meals = card.querySelector('.meals');
   const status = card.querySelector('.status');
   const fill = card.querySelector('.fill');
   const btn = card.querySelector('button');
 
   function render() {
-    meals.textContent = '🍖'.repeat(n) + '🥣'.repeat(MAX - n);
-    const pct = Math.round(n / MAX * 100);
     fill.style.width = pct + '%';
-    status.textContent = `Nakarmiony w ${pct}%` + (n >= MAX ? ' – najedzony! 😴' : '');
-    btn.disabled = n >= MAX;
+    status.textContent = `Nakarmiony w ${pct}%` + (pct >= 100 ? ' – najedzony! 😴' : '');
+    btn.disabled = feeds >= MAX || pct >= 100;
   }
-  btn.addEventListener('click', () => { if (n < MAX) { woof(); n++; render(); } });
+  btn.addEventListener('click', () => {
+    if (btn.disabled) return;
+    woof(); feeds++; pct = Math.min(100, pct + 25); render();
+  });
   render();
   list.appendChild(card);
 }
 
-async function loadMore(count = 10) {
-  if (loading) return;
-  loading = true;
+// 30 psow, losowe procenty posortowane rosnaco (od najmniej do najwiecej nakarmionych)
+const COUNT = 30;
+(async function init() {
+  const more = document.getElementById('more');
   try {
-    const r = await fetch('https://dog.ceo/api/breeds/image/random/' + count);
-    (await r.json()).message.forEach(addDog);
-  } catch (e) {}
-  loading = false;
-}
-
-// nieskonczone przewijanie calej strony
-new IntersectionObserver(es => { if (es[0].isIntersecting) loadMore(); },
-  { rootMargin: '600px' }).observe(document.getElementById('more'));
+    const r = await fetch('https://dog.ceo/api/breeds/image/random/' + COUNT);
+    const urls = (await r.json()).message;
+    const pcts = urls.map(() => Math.floor(Math.random() * 101)).sort((a, b) => a - b);
+    urls.forEach((u, i) => addDog(u, pcts[i]));
+    more.remove();
+  } catch (e) {
+    more.textContent = 'Nie udało się pobrać psów. Odśwież stronę.';
+  }
+})();
 </script>
 </body>
 </html>
