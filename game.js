@@ -18,7 +18,7 @@
   let p, enemies, won, flash, bones, got;
 
   function reset() {
-    p = { x: 40, y: 250, w: 26, h: 28, vx: 0, vy: 0, ground: false };
+    p = { x: 40, y: 250, w: 26, h: 28, vx: 0, vy: 0, ground: false, face: 1, anim: 0 };
     enemies = ENEMY_DEF.map(([x, a, b]) => ({ x, y: GY - 26, w: 26, h: 26, a, b, d: 1, alive: true }));
   }
   function resetBones() { bones = BONE_DEF.map(([x, y]) => ({ x, y, w: 20, h: 20, taken: false })); got = 0; }
@@ -31,6 +31,7 @@
   function step() {
     if (won) return;
     p.vx = (keys.right ? 4 : 0) - (keys.left ? 4 : 0);
+    if (p.vx) { p.face = p.vx > 0 ? 1 : -1; p.anim += 0.35; }
     if (keys.jump && p.ground) { p.vy = -12.5; p.ground = false; }
     p.vy = Math.min(p.vy + 0.6, 14);
 
@@ -103,15 +104,63 @@
       ctx.fillStyle = '#000'; ctx.fillRect(e.x + 7, e.y + 9, 3, 3); ctx.fillRect(e.x + 17, e.y + 9, 3, 3);
     }
     // gracz
-    if (!(flash > 0 && flash % 4 < 2)) {
-      ctx.font = '30px serif'; ctx.textBaseline = 'bottom';
-      ctx.fillText('🐶', p.x - 2, p.y + p.h + 3);
-    }
+    if (!(flash > 0 && flash % 4 < 2)) drawDog();
     ctx.restore();
     // licznik kosci
     ctx.fillStyle = '#0006'; ctx.fillRect(8, 8, 92, 28);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 18px system-ui'; ctx.textBaseline = 'middle';
     ctx.fillText('🦴 ' + got + '/' + bones.length, 16, 23);
+  }
+
+  // Animowany piesek rysowany na canvasie (biegnie, merda ogonem, macha uchem)
+  function drawDog() {
+    const moving = p.vx !== 0 && p.ground;
+    const t = Date.now() / 1000;
+    const ph = p.anim;
+    ctx.save();
+    ctx.translate(p.x + p.w / 2, p.y + p.h);
+    ctx.scale(p.face, 1);
+    ctx.lineCap = 'round';
+    const bob = moving ? Math.abs(Math.sin(ph)) * -2 : 0;
+    const leg = (hx, off, col) => {
+      let sw;
+      if (!p.ground) sw = off ? -0.9 : 0.9;            // w locie: nogi rozlozone
+      else if (moving) sw = Math.sin(ph + off) * 7;     // bieg
+      else sw = 0;
+      ctx.strokeStyle = col; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(hx, -11 + bob); ctx.lineTo(hx + sw, -1); ctx.stroke();
+    };
+    // nogi tylne (dalsze, ciemniejsze)
+    leg(-9, 0, '#a86a32'); leg(7, Math.PI, '#a86a32');
+    // ogon (merda)
+    const wag = Math.sin(t * (moving ? 22 : 12)) * 5;
+    ctx.strokeStyle = '#c98a4a'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-13, -19 + bob); ctx.quadraticCurveTo(-20, -22, -21, -29 + wag); ctx.stroke();
+    // tulow
+    ctx.fillStyle = '#d9a066';
+    ctx.beginPath(); ctx.ellipse(0, -16 + bob, 14, 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f3dcb8';
+    ctx.beginPath(); ctx.ellipse(1, -12 + bob, 9, 4, 0, 0, 7); ctx.fill();
+    // nogi przednie
+    leg(-6, Math.PI, '#c98a4a'); leg(10, 0, '#c98a4a');
+    // glowa
+    const hy = -26 + bob;
+    ctx.fillStyle = '#d9a066';
+    ctx.beginPath(); ctx.arc(14, hy, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f3dcb8';
+    ctx.beginPath(); ctx.ellipse(21, hy + 2, 5.5, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(25, hy + 0.5, 2.2, 0, 7); ctx.fill();   // nos
+    ctx.beginPath(); ctx.arc(16.5, hy - 3, 1.9, 0, 7); ctx.fill();   // oko
+    if (moving || !p.ground) { ctx.fillStyle = '#ff7a8a'; ctx.fillRect(20, hy + 5, 4, 5 + Math.sin(t * 20)); }  // jezyk
+    // ucho (powiewa)
+    ctx.fillStyle = '#8b5a2b';
+    ctx.save();
+    ctx.translate(10, hy - 5);
+    ctx.rotate(-0.3 + (moving ? Math.sin(ph * 2) * 0.3 : 0) + (p.ground ? 0 : -0.5));
+    ctx.beginPath(); ctx.ellipse(0, 3, 3.5, 7, 0, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.restore();
   }
 
   function loop(t) {
