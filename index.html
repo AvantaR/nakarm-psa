@@ -35,8 +35,10 @@
   <div id="more">Ładowanie…</div>
   <p class="foot">Dźwięk: „Dog barking" z Wikimedia Commons, CC BY-SA 4.0. Zdjęcia: dog.ceo.</p>
 </main>
+<script src="game.js"></script>
 <script>
 const MAX = 2;
+let gameShown = false; // gra odpala sie po pierwszym nakarmieniu
 const list = document.getElementById('list');
 
 // prawdziwe szczekanie (bark.mp3)
@@ -83,6 +85,7 @@ function addDog(url, startPct) {
   btn.addEventListener('click', () => {
     if (btn.disabled) return;
     woof(); feeds++; pct = Math.min(100, pct + 25); render();
+    if (!gameShown) { gameShown = true; setTimeout(() => window.startGame && startGame(), 700); }
   });
   render();
   list.appendChild(card);
