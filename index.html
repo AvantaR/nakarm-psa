@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nakarm psa</title>
+<style>
+  :root { --bg:#fff7ec; --card:#fff; --ink:#3b2a1a; --accent:#e8833a; --off:#c9bfb2; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; padding:16px; }
+  main { width:100%; max-width:420px; margin:0 auto; }
+  h1 { text-align:center; margin:0 0 4px; font-size:1.6rem; }
+  .hint { text-align:center; font-size:.9rem; margin:0 0 16px; opacity:.7; }
+  .card { background:var(--card); border-radius:20px; padding:14px; margin-bottom:16px;
+          box-shadow:0 8px 30px rgba(0,0,0,.1); text-align:center; }
+  .card img { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:14px; background:#eee; display:block; }
+  .meals { font-size:1.8rem; margin:10px 0 2px; letter-spacing:6px; }
+  .status { margin:0 0 10px; min-height:1.3em; font-size:.95rem; }
+  button { width:100%; padding:14px; font-size:1.15rem; font-weight:700; border:0; border-radius:14px;
+           background:var(--accent); color:#fff; cursor:pointer; }
+  button:active { transform:scale(.98); }
+  button:disabled { background:var(--off); cursor:not-allowed; }
+  #more { text-align:center; padding:10px; opacity:.6; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🐶 Nakarm pieski</h1>
+  <p class="hint">Każdego psa możesz nakarmić 2 razy.</p>
+  <div id="list"></div>
+  <div id="more">Ładowanie…</div>
+</main>
+<script>
+const MAX = 2;
+const list = document.getElementById('list');
+let loading = false;
+
+// "woof woof" czytane syntezatorem mowy przegladarki
+function woof() {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance('woof woof');
+  u.lang = 'en-US'; u.rate = 1.1; u.pitch = 0.6; u.volume = 1;
+  speechSynthesis.speak(u);
+}
+
+function addDog(url) {
+  let n = 0; // licznik karmien tego psa (reset przy odswiezeniu)
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = '<img loading="lazy" alt="Pies"><div class="meals"></div>' +
+                   '<p class="status"></p><button>Nakarm</button>';
+  card.querySelector('img').src = url;
+  const meals = card.querySelector('.meals');
+  const status = card.querySelector('.status');
+  const btn = card.querySelector('button');
+
+  function render() {
+    meals.textContent = '🍖'.repeat(n) + '🥣'.repeat(MAX - n);
+    status.textContent = n < MAX ? `Zostało karmień: ${MAX - n}` : 'Najedzony! 😴';
+    btn.disabled = n >= MAX;
+  }
+  btn.addEventListener('click', () => { if (n < MAX) { woof(); n++; render(); } });
+  render();
+  list.appendChild(card);
+}
+
+async function loadMore(count = 10) {
+  if (loading) return;
+  loading = true;
+  try {
+    const r = await fetch('https://dog.ceo/api/breeds/image/random/' + count);
+    (await r.json()).message.forEach(addDog);
+  } catch (e) {}
+  loading = false;
+}
+
+// nieskonczone przewijanie calej strony
+new IntersectionObserver(es => { if (es[0].isIntersecting) loadMore(); },
+  { rootMargin: '600px' }).observe(document.getElementById('more'));
+</script>
+</body>
+</html>
